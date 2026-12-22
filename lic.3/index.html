@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIC Agent Portal</title>
+<style>
+body { font-family: Arial; margin: 0; background: #f2f5fa; }
+nav { background: #0b3d91; padding: 10px; }
+button { padding: 8px 12px; margin: 2px; }
+section { padding: 15px; }
+input { display: block; width: 100%; box-sizing: border-box; padding: 8px; margin: 6px 0; }
+table { width: 100%; background: white; }
+</style>
+
+<nav>
+  <button onclick="show('dash')">Dashboard</button>
+  <button onclick="show('clients')">Clients</button>
+</nav>
+<section id="dash">
+  <h1>Dashboard</h1>
+  <p>Total Clients: <b id="total">0</b></p>
+</section>
+<section id="clients" hidden>
+  <h1>Clients</h1>
+  <form id="form">
+    <input id="cname" placeholder="Name" required>
+    <input id="phone" placeholder="Phone" required>
+    <input id="email" type="email" placeholder="Email">
+    <input id="address" placeholder="Address">
+    <input id="nominee" placeholder="Nominee">
+    <input id="medical" placeholder="Medical history">
+    <button>Save</button>
+  </form>
+  <table id="list"></table>
+</section>
+
+<script>
+const fields = ['cname','phone','email','address','nominee','medical'];
+let clients = JSON.parse(localStorage.getItem('clients') || '[]');
+let editIndex = -1;
+const el = id => document.getElementById(id);
+
+function show(page) {
+  el('dash').hidden = page !== 'dash';
+  el('clients').hidden = page !== 'clients';
+}
+
+function addButton(cell, text, action) {
+  const b = document.createElement('button');
+  b.textContent = text;
+  b.onclick = action;
+  cell.appendChild(b);
+}
+
+function render() {
+  localStorage.setItem('clients', JSON.stringify(clients));
+  el('total').textContent = clients.length;
+  el('list').innerHTML = '';
+  clients.forEach((c, i) => {
+    const row = el('list').insertRow();
+    row.insertCell().textContent = c.cname;
+    row.insertCell().textContent = c.phone;
+    const cell = row.insertCell();
+    addButton(cell, 'View', () => alert(fields.map(f => f + ': ' + c[f]).join('\n')));
+    addButton(cell, 'Edit', () => {
+      fields.forEach(f => el(f).value = c[f]);
+      editIndex = i;
+    });
+    addButton(cell, 'Delete', () => {
+      if (confirm('Delete karvu chhe?')) {
+        clients.splice(i, 1);
+        editIndex = -1;
+        el('form').reset();
+        render();
+      }
+    });
+  });
+}
+
+el('form').onsubmit = e => {
+  e.preventDefault();
+  const c = {};
+  fields.forEach(f => c[f] = el(f).value);
+  if (editIndex < 0) clients.push(c);
+  else clients[editIndex] = c;
+  editIndex = -1;
+  el('form').reset();
+  render();
+};
+
+render();
+</script>
+
+<section id="policies" hidden>
+  <h1>Policies</h1>
+  <form id="pform">
+    <select id="pclient" required></select>
+    <select id="ptype">
+      <option>Endowment Plan</option>
+      <option>Term Plan</option>
+      <option>Money Back Plan</option>
+    </select>
+    <input id="premium" type="number" placeholder="Premium amount" required>
+    <input id="term" type="number" placeholder="Term (years)" required>
+    <input id="sum" type="number" placeholder="Sum assured" required>
+    Start date <input id="sdate" type="date" required>
+    End date <input id="edate" type="date" required>
+    <button>Save Policy</button>
+  </form>
+  <table id="plist"></table>
+</section>
+
+<script>
+const pf = ['pclient','ptype','premium','term','sum','sdate','edate'];
+let policies = JSON.parse(localStorage.getItem('policies') || '[]');
+let pEdit = -1;
+
+addButton(document.querySelector('nav'), 'Policies', () => show('policies'));
+
+show = page => {
+  ['dash','clients','policies'].forEach(id => el(id).hidden = id !== page);
+  el('pclient').innerHTML = '';
+  el('pclient').add(new Option('Client pasand karo', ''));
+  clients.forEach(c => el('pclient').add(new Option(c.cname)));
+};
+
+function renderPolicies() {
+  localStorage.setItem('policies', JSON.stringify(policies));
+  el('plist').innerHTML = '';
+  policies.forEach((p, i) => {
+    const row = el('plist').insertRow();
+    row.insertCell().textContent = p.pclient;
+    row.insertCell().textContent = p.ptype;
+    row.insertCell().textContent = '₹' + p.premium;
+    const cell = row.insertCell();
+    addButton(cell, 'View', () => alert(pf.map(f => f + ': ' + p[f]).join('\n')));
+    addButton(cell, 'Edit', () => {
+      show('policies');
+      pf.forEach(f => el(f).value = p[f]);
+      pEdit = i;
+    });
+    addButton(cell, 'Delete', () => {
+      if (confirm('Delete karvu chhe?')) {
+        policies.splice(i, 1);
+        pEdit = -1;
+        el('pform').reset();
+        renderPolicies();
+      }
+    });
+  });
+}
+
+el('pform').onsubmit = e => {
+  e.preventDefault();
+  const p = {};
+  pf.forEach(f => p[f] = el(f).value);
+  if (pEdit < 0) policies.push(p);
+  else policies[pEdit] = p;
+  pEdit = -1;
+  el('pform').reset();
+  renderPolicies();
+};
+
+renderPolicies();
+</script>
+
+<section id="premiums" hidden>
+  <h1>Premium Tracking</h1>
+  <form id="rform">
+    <select id="rpolicy" required></select>
+    <input id="ramount" type="number" placeholder="Amount" required>
+    Due date <input id="rdue" type="date" required>
+    Paid date (baki hoy to khali) <input id="rpaid" type="date">
+    <select id="rmethod"><option>Cash</option><option>UPI</option><option>Cheque</option></select>
+    <button>Save Premium</button>
+  </form>
+  <table id="rlist"></table>
+</section>
+
+<script>
+let payments = JSON.parse(localStorage.getItem('payments') || '[]');
+const today = () => new Date().toLocaleDateString('en-CA');
+const status = r => r.paid ? 'Paid' : r.due < today() ? 'Overdue ⚠️' : 'Baki';
+
+el('dash').insertAdjacentHTML('beforeend', '<p id="stats"></p>');
+addButton(document.querySelector('nav'), 'Premium', () => show('premiums'));
+
+const oldShow = show;
+show = page => {
+  oldShow(page);
+  el('premiums').hidden = page !== 'premiums';
+  el('rpolicy').innerHTML = '';
+  el('rpolicy').add(new Option('Policy pasand karo', ''));
+  policies.forEach(p => el('rpolicy').add(new Option(p.pclient + ' - ' + p.ptype)));
+  const collected = payments.filter(r => r.paid).reduce((t, r) => t + Number(r.amount), 0);
+  const overdue = payments.filter(r => status(r).startsWith('Overdue')).length;
+  el('stats').textContent = `Total Policies: ${policies.length} | Premium Collected: ₹${collected} | Overdue: ${overdue}`;
+};
+
+function renderPayments() {
+  localStorage.setItem('payments', JSON.stringify(payments));
+  el('rlist').innerHTML = '';
+  payments.forEach((r, i) => {
+    const row = el('rlist').insertRow();
+    [r.policy, '₹' + r.amount, 'Due: ' + r.due, status(r), r.paid ? r.paid + ' (' + r.method + ')' : '']
+      .forEach(v => row.insertCell().textContent = v);
+    const cell = row.insertCell();
+    if (!r.paid) addButton(cell, 'Mark Paid', () => {
+      r.paid = today();
+      r.method = el('rmethod').value;
+      renderPayments();
+    });
+    addButton(cell, 'Delete', () => {
+      if (confirm('Delete karvu chhe?')) {
+        payments.splice(i, 1);
+        renderPayments();
+      }
+    });
+  });
+}
+
+el('rform').onsubmit = e => {
+  e.preventDefault();
+  payments.push({
+    policy: el('rpolicy').value,
+    amount: el('ramount').value,
+    due: el('rdue').value,
+    paid: el('rpaid').value,
+    method: el('rmethod').value
+  });
+  el('rform').reset();
+  renderPayments();
+};
+
+renderPayments();
+show('dash');
+</script>
+
+<section id="commission" hidden>
+  <h1>Commission Calculator</h1>
+  <form id="mform">
+    <select id="mpolicy" required></select>
+    <input id="mrate" type="number" step="0.1" min="0" max="100" placeholder="Commission %" required>
+    <button>Calculate & Save</button>
+  </form>
+  <table id="mlist"></table>
+</section>
+
+<section id="renewals" hidden>
+  <h1>Renewals</h1>
+  <table id="nlist"></table>
+</section>
+
+<script>
+let commissions = JSON.parse(localStorage.getItem('commissions') || '[]');
+el('dash').insertAdjacentHTML('beforeend', '<p id="cstats"></p>');
+addButton(document.querySelector('nav'), 'Commission', () => show('commission'));
+addButton(document.querySelector('nav'), 'Renewal', () => show('renewals'));
+
+function renderCommissions() {
+  localStorage.setItem('commissions', JSON.stringify(commissions));
+  el('mlist').innerHTML = '';
+  commissions.forEach((m, i) => {
+    const row = el('mlist').insertRow();
+    [m.policy, m.rate + '%', '₹' + m.amount].forEach(v => row.insertCell().textContent = v);
+    addButton(row.insertCell(), 'Delete', () => {
+      commissions.splice(i, 1);
+      renderCommissions();
+    });
+  });
+  const total = commissions.reduce((t, m) => t + Number(m.amount), 0);
+  el('cstats').textContent = 'Total Commission: ₹' + total.toFixed(2);
+}
+
+function renderRenewals() {
+  el('nlist').innerHTML = '';
+  policies.forEach(p => {
+    const days = Math.round((new Date(p.edate) - new Date(today())) / 86400000);
+    const state = p.renewal || (days < 0 ? 'Expired' : days <= 30 ? 'Due Soon' : 'Active');
+    const row = el('nlist').insertRow();
+    [p.pclient, p.ptype, p.edate, state].forEach(v => row.insertCell().textContent = v);
+    const cell = row.insertCell();
+    const update = value => {
+      p.renewal = value;
+      localStorage.setItem('policies', JSON.stringify(policies));
+      renderRenewals();
+    };
+    addButton(cell, 'Send Reminder', () => {
+      alert('Reminder: ' + p.pclient + ', tamari policy ni end date ' + p.edate + ' chhe.');
+      update('Reminder Sent');
+    });
+    addButton(cell, 'Renewed', () => update('Renewed'));
+  });
+}
+
+const show2 = show;
+show = page => {
+  show2(page);
+  el('commission').hidden = page !== 'commission';
+  el('renewals').hidden = page !== 'renewals';
+  el('mpolicy').innerHTML = '';
+  el('mpolicy').add(new Option('Policy pasand karo', ''));
+  policies.forEach((p, i) => el('mpolicy').add(new Option(p.pclient + ' - ' + p.ptype, i)));
+  renderRenewals();
+};
+
+el('mform').onsubmit = e => {
+  e.preventDefault();
+  const p = policies[el('mpolicy').value];
+  const rate = el('mrate').value;
+  commissions.push({ policy: p.pclient + ' - ' + p.ptype, rate, amount: (p.premium * rate / 100).toFixed(2) });
+  el('mform').reset();
+  renderCommissions();
+};
+
+renderCommissions();
+show('dash');
+</script>
+
+<style>
+table { display: block; overflow-x: auto; }
+select, textarea { width: 100%; padding: 8px; margin: 6px 0; }
+#login { position: fixed; inset: 0; background: #f2f5fa; padding: 30px; }
+#login[hidden] { display: none; }
+</style>
+
+<div id="login">
+  <h1>LIC Agent Login</h1>
+  <form id="lform">
+    <input id="user" placeholder="Username (agent)" required>
+    <input id="pass" type="password" placeholder="Password (1234)" required>
+    <button>Login</button>
+  </form>
+</div>
+
+<section id="claims" hidden>
+  <h1>Claims</h1>
+  <form id="kform">
+    <select id="kpolicy" required></select>
+    <input id="kdate" type="date" required>
+    <input id="kamount" type="number" placeholder="Claim amount" required>
+    <input id="kdesc" placeholder="Description">
+    <button>Save Claim</button>
+  </form>
+  <table id="klist"></table>
+</section>
+
+<section id="leads" hidden>
+  <h1>Leads</h1>
+  <form id="dform">
+    <input id="dname" placeholder="Name" required>
+    <input id="dcontact" placeholder="Contact" required>
+    <input id="dinterest" placeholder="Interested plan">
+    Follow up date <input id="ddate" type="date" required>
+    <button>Save Lead</button>
+  </form>
+  <table id="dlist"></table>
+</section>
+
+<section id="reports" hidden>
+  <h1>Performance Report</h1>
+  <table id="replist"></table>
+</section>
+
+<script>
+let claims = JSON.parse(localStorage.getItem('claims') || '[]');
+let leads = JSON.parse(localStorage.getItem('leads') || '[]');
+
+function renderList(id, key, data, cols, states) {
+  localStorage.setItem(key, JSON.stringify(data));
+  el(id).innerHTML = '';
+  data.forEach((d, i) => {
+    const row = el(id).insertRow();
+    cols.concat('status').forEach(c => row.insertCell().textContent = d[c]);
+    const cell = row.insertCell();
+    states.forEach(s => addButton(cell, s, () => { d.status = s; renderList(id, key, data, cols, states); }));
+    addButton(cell, 'Delete', () => { data.splice(i, 1); renderList(id, key, data, cols, states); });
+  });
+}
+const renderClaims = () => renderList('klist', 'claims', claims, ['policy','date','amount','desc'], ['Approved','Rejected']);
+const renderLeads = () => renderList('dlist', 'leads', leads, ['name','contact','interest','date'], ['Contacted','Converted']);
+
+el('kform').onsubmit = e => {
+  e.preventDefault();
+  claims.push({ policy: el('kpolicy').value, date: el('kdate').value, amount: el('kamount').value, desc: el('kdesc').value, status: 'Pending' });
+  e.target.reset();
+  renderClaims();
+};
+el('dform').onsubmit = e => {
+  e.preventDefault();
+  leads.push({ name: el('dname').value, contact: el('dcontact').value, interest: el('dinterest').value, date: el('ddate').value, status: 'New' });
+  e.target.reset();
+  renderLeads();
+};
+
+['Claims','Leads','Reports'].forEach(n => addButton(document.querySelector('nav'), n, () => show(n.toLowerCase())));
+
+const show3 = show;
+show = page => {
+  show3(page);
+  ['claims','leads','reports'].forEach(id => el(id).hidden = id !== page);
+  el('kpolicy').innerHTML = '';
+  el('kpolicy').add(new Option('Policy pasand karo', ''));
+  policies.forEach(p => el('kpolicy').add(new Option(p.pclient + ' - ' + p.ptype)));
+  el('replist').innerHTML = '';
+  [['Clients', clients.length], ['Policies', policies.length],
+   ['Premium Collected', '₹' + payments.filter(r => r.paid).reduce((t, r) => t + Number(r.amount), 0)],
+   ['Commission', '₹' + commissions.reduce((t, m) => t + Number(m.amount), 0).toFixed(2)],
+   ['Claims', claims.length], ['Leads', leads.length],
+   ['Converted Leads', leads.filter(l => l.status === 'Converted').length]
+  ].forEach(r => { const row = el('replist').insertRow(); r.forEach(v => row.insertCell().textContent = v); });
+};
+
+el('login').hidden = sessionStorage.getItem('login') === 'yes';
+el('lform').onsubmit = e => {
+  e.preventDefault();
+  if (el('user').value === 'agent' && el('pass').value === '1234') {
+    sessionStorage.setItem('login', 'yes');
+    el('login').hidden = true;
+  } else alert('Khotu username ke password');
+};
+
+renderClaims();
+renderLeads();
+show('dash');
+</script>
+<style>[hidden]{display:none !important}</style>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // LOGIN
+  const box = $('login'), form = $('lform');
+  if (box && form) {
+    box.hidden = sessionStorage.getItem('login') === 'yes';
+    form.onsubmit = e => {
+      e.preventDefault();
+      if ($('user').value.trim() === 'agent' && $('pass').value === '1234') {
+        sessionStorage.setItem('login', 'yes');
+        box.hidden = true;
+      } else alert('Username ke password khoto chhe');
+    };
+  }
+
+  // REPORTS
+  const count = f => { try { return f().length; } catch { return 0; } };
+  document.addEventListener('click', e => {
+    if (e.target.textContent.trim() !== 'Reports' || !$('replist')) return;
+    $('replist').innerHTML = [
+      ['Clients', count(() => clients)],
+      ['Policies', count(() => policies)],
+      ['Claims', count(() => claims)],
+      ['Leads', count(() => leads)]
+    ].map(([name, n]) => `<div>${name}: <b>${n}</b></div>`).join('');
+  });
+})();
+</script>

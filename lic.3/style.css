@@ -1,0 +1,8 @@
+body { font-family: Arial; margin: 0; background: #f2f5fa; }
+nav { background: #0b3d91; padding: 10px; }
+button { padding: 8px 12px; margin: 2px; cursor: pointer; }
+section { padding: 15px; }
+.card { background: white; padding: 20px; border-radius: 8px; }
+input { display: block; width: 100%; box-sizing: border-box; padding: 8px; margin: 6px 0; }
+table { width: 100%; background: white; margin-top: 15px; }
+td { padding: 6px; border-bottom: 1px solid #ddd; }
